@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rooted — Druid Heights countermap (prototype)</title>
+  <meta name="description" content="Rooted is a community countermapping prototype starting in Baltimore's Druid Heights neighborhood.">
+  
+  
+  
+  
+  
+<style>/* style.css — how Rooted looks. Colors live in the :root block so you can
+   restyle the whole app by changing a few values. */
+:root{
+  --bg:#f6f0e4;          /* paper */
+  --surface:#fffaf0;
+  --ink:#2a2118;
+  --muted:#6b5d4d;
+  --line:#dccfb8;
+  --green:#2f5d3a;       /* "rooted" green: main actions */
+  --green-dark:#1f4228;
+  --clay:#b4532a;        /* accent: highlights, missing-material flag */
+  --clay-soft:#f3dccd;
+  --radius:14px;
+  --shadow:0 8px 28px rgba(42,33,24,.18);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif;min-height:100dvh;display:flex;flex-direction:column}
+h1,h2,h3,h4{font-family:Fraunces,Georgia,serif;line-height:1.15;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
+
+/* Header */
+.topbar{background:var(--green);color:#f6f0e4;padding:.75rem 1rem .6rem;padding-top:max(.75rem,env(safe-area-inset-top))}
+.brand{display:flex;gap:.6rem;align-items:center}
+.brand-mark{width:34px;height:34px;flex:none}
+.brand h1{font-size:1.5rem;font-weight:700}
+.sub{margin:0;font-size:.82rem;opacity:.9}
+.badge{background:var(--clay);color:#fff;border-radius:99px;padding:.05rem .5rem;font-size:.72rem;font-weight:600}
+.tabs{display:flex;gap:.4rem;margin-top:.7rem}
+.tabs button{flex:1;border:0;border-radius:99px;padding:.55rem .5rem;background:rgba(255,255,255,.12);color:#f6f0e4;font-weight:600;font-size:.9rem;cursor:pointer;min-height:44px}
+.tabs button[aria-selected="true"]{background:var(--bg);color:var(--green-dark)}
+
+/* Layout */
+main{flex:1;display:flex;flex-direction:column;min-height:0}
+.view{flex:1}
+.view[hidden]{display:none}
+#view-map:not([hidden]){display:flex;flex-direction:column}
+#map{flex:1;min-height:60dvh;background:#e9e2d2}
+.map-note{margin:0;padding:.4rem 1rem;font-size:.78rem;color:var(--muted);background:var(--surface);border-top:1px solid var(--line)}
+.container{max-width:760px;margin:0 auto;padding:1.25rem 1rem 3rem}
+.container.narrow{max-width:560px}
+.view-title{font-size:1.8rem;margin-bottom:.4rem}
+.lede{color:var(--muted);margin:.2rem 0 1.2rem}
+
+/* List cards */
+.place-list,.suggest-list{list-style:none;margin:0;padding:0;display:grid;gap:.8rem}
+.card{width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1rem;cursor:pointer;display:grid;gap:.35rem}
+.card:hover{border-color:var(--green);box-shadow:var(--shadow)}
+.card h3{font-size:1.2rem}
+.card .addr{color:var(--muted);font-size:.9rem}
+.cat{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--clay);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.3rem}
+.chip{font-size:.75rem;padding:.12rem .55rem;border-radius:99px;border:1px solid var(--line);background:var(--bg)}
+.chip.done{background:#dfeadb;border-color:#b9d1b2;color:var(--green-dark)}
+.chip.todo{background:var(--clay-soft);border-color:#e6bfa6;color:#7d3516}
+
+/* Detail sheet */
+.detail{position:fixed;inset:0;z-index:2000;display:flex;align-items:flex-end;justify-content:center}
+.detail[hidden]{display:none}
+.detail-backdrop{position:absolute;inset:0;background:rgba(42,33,24,.5)}
+.detail-sheet{position:relative;background:var(--bg);width:100%;max-width:640px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:1.4rem 1.1rem calc(2rem + env(safe-area-inset-bottom));box-shadow:var(--shadow);animation:rise .22s ease-out}
+@keyframes rise{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.detail-sheet{animation:none}}
+@media (min-width:700px){.detail{align-items:center}.detail-sheet{border-radius:20px}}
+.close{position:absolute;top:.5rem;right:.6rem;width:44px;height:44px;border:0;background:transparent;font-size:2rem;line-height:1;cursor:pointer;color:var(--muted)}
+.detail h2{font-size:1.65rem;padding-right:2.5rem;margin:.2rem 0 .3rem}
+.detail .addr{color:var(--muted);margin:0 0 1rem}
+.photo{margin:0 0 1.2rem}
+.photo img{width:100%;border-radius:var(--radius);display:block}
+.photo figcaption{font-size:.8rem;color:var(--muted);margin-top:.3rem}
+.photo-empty{aspect-ratio:16/10;border:2px dashed #cdb99a;border-radius:var(--radius);display:grid;place-content:center;text-align:center;color:var(--muted);background:repeating-linear-gradient(135deg,transparent 0 12px,rgba(180,83,42,.05) 12px 24px);padding:1rem}
+.section{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1rem;margin-bottom:.8rem}
+.section h3{font-size:1.05rem;margin-bottom:.4rem;color:var(--green-dark)}
+.section p{margin:.3rem 0}
+.tbd{display:inline-block;background:var(--clay-soft);color:#7d3516;border:1px dashed #d79c7c;border-radius:8px;padding:.15rem .6rem;font-weight:600;font-size:.9rem}
+.source{font-size:.85rem;color:var(--muted)}
+.history-item{padding:.5rem 0;border-top:1px solid var(--line)}
+.history-item:first-of-type{border-top:0}
+blockquote{margin:.3rem 0;padding-left:.8rem;border-left:3px solid var(--clay)}
+.btn{display:inline-block;background:var(--green);color:#fff;border:0;border-radius:99px;padding:.7rem 1.4rem;font-weight:600;cursor:pointer;min-height:44px}
+.btn:hover{background:var(--green-dark)}
+.btn-quiet{background:transparent;color:var(--muted);border:1px solid var(--line);margin-top:.8rem}
+.btn-quiet:hover{background:var(--surface)}
+
+/* Form */
+.demo-banner{background:var(--clay-soft);border:1px solid #e6bfa6;border-radius:var(--radius);padding:.7rem .9rem;font-size:.92rem}
+form{display:grid;gap:.3rem;margin:1rem 0 1.5rem}
+label{font-weight:600;margin-top:.7rem}
+.hint{font-weight:400;color:var(--muted);font-size:.85rem}
+input,textarea{width:100%;padding:.7rem .8rem;border:1.5px solid #cdb99a;border-radius:10px;background:#fff;min-height:44px}
+input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--clay)}
+.err{color:#9b3a12;margin:.1rem 0;font-size:.88rem}
+form .btn{margin-top:1rem;justify-self:start}
+.success{background:#dfeadb;border:1px solid #b9d1b2;border-radius:var(--radius);padding:.7rem .9rem;margin-bottom:1rem}
+.sub-title{font-size:1.1rem;margin:1.5rem 0 .6rem}
+.suggest-list li{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:.8rem 1rem}
+.suggest-list .empty{color:var(--muted);background:transparent;border-style:dashed}
+.suggest-list strong{font-family:Fraunces,serif}
+
+/* Map pins */
+.pin{background:var(--clay);border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.leaflet-popup-content{font-family:"Public Sans",sans-serif}
+.pop-btn{margin-top:.4rem;background:var(--green);color:#fff;border:0;border-radius:99px;padding:.4rem .9rem;cursor:pointer;font-weight:600;min-height:36px}
+
+#map{position:relative;background:radial-gradient(ellipse at 30% 20%,#d9e5cf,transparent 60%),#e9e2d2;display:grid;place-items:center}
+.plot{position:relative;width:min(90%,540px);height:53dvh;background:linear-gradient(#385e3812 1px,transparent 1px),linear-gradient(90deg,#385e3812 1px,transparent 1px);background-size:32px 32px}
+.point{position:absolute;transform:translate(-50%,-50%);border:0;border-radius:14px;padding:12px;background:var(--green-dark);color:white;cursor:pointer;font:bold 16px Georgia;box-shadow:0 5px 14px #20341233}
+.point:hover,.point:focus{background:#91401c}
+.point small{display:block;font:12px Arial;margin-top:4px}
+#map aside{position:absolute;right:6%;top:5%;color:var(--green-dark)}
+.section a{color:#216137;text-decoration:underline}
+</style></head>
+<body>
+
+  <!-- 1. HEADER: name + the three views -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 29V15M16 15c0-5 3-8 8-8 0 5-3 8-8 8ZM16 20c0-4-2.5-6.5-7-6.5 0 4 2.5 6.5 7 6.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>
+        <h1>Rooted</h1>
+        <p class="sub">Druid Heights, Baltimore · <span class="badge">Conference pilot</span></p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-map"     data-view="map"     aria-selected="true">Map</button>
+      <button role="tab" id="tab-list"    data-view="list"    aria-selected="false">List</button>
+      <button role="tab" id="tab-suggest" data-view="suggest" aria-selected="false">Suggest a place</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 2. MAP VIEW -->
+    <section id="view-map" class="view" aria-label="Map of places">
+      <div id="map" role="application" aria-label="Interactive map"></div>
+      <p class="map-note">Offline location sketch · Select a place. Relative positions use provisional coordinates. No streets or boundaries shown.</p>
+    </section>
+
+    <!-- 3. LIST VIEW -->
+    <section id="view-list" class="view" hidden aria-label="List of places">
+      <div class="container">
+        <h2 class="view-title">Places</h2>
+        <p class="lede">Each entry has room for a photo, field observations, sourced history, and a resident story. Anything not yet gathered says <strong>To be documented</strong>.</p>
+        <ul id="place-list" class="place-list"></ul>
+      </div>
+    </section>
+
+    <!-- 4. SUGGEST A PLACE (demo only) -->
+    <section id="view-suggest" class="view" hidden aria-label="Suggest a place">
+      <div class="container narrow">
+        <h2 class="view-title">Suggest a place</h2>
+        <p class="demo-banner"><strong>Demo only.</strong> Nothing is sent anywhere. Suggestions are kept only while this page is open, so you can see how the flow would feel.</p>
+        <form id="suggest-form" novalidate>
+          <label for="s-name">Place name</label>
+          <input id="s-name" name="name" type="text" autocomplete="off" required>
+          <p class="err" id="err-name" hidden>Please enter a place name.</p>
+
+          <label for="s-location">Location <span class="hint">address, intersection, or a description</span></label>
+          <input id="s-location" name="location" type="text" autocomplete="off" required>
+          <p class="err" id="err-location" hidden>Please tell us where it is.</p>
+
+          <label for="s-why">Why does it matter to you?</label>
+          <textarea id="s-why" name="why" rows="5" required></textarea>
+          <p class="err" id="err-why" hidden>Please share why this place matters.</p>
+
+          <button type="submit" class="btn">Add demo suggestion</button>
+        </form>
+
+        <div id="suggest-done" class="success" hidden role="status"></div>
+
+        <h3 class="sub-title">Demo suggestions this session</h3>
+        <ul id="suggest-list" class="suggest-list"></ul>
+        <button id="clear-suggestions" class="btn btn-quiet" type="button" hidden>Clear demo suggestions</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 5. PLACE DETAIL (slides up over the page) -->
+  <div id="detail" class="detail" hidden>
+    <div class="detail-backdrop" data-close></div>
+    <article class="detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title" tabindex="-1">
+      <button class="close" data-close aria-label="Close place details">×</button>
+      <div id="detail-body"></div>
+    </article>
+  </div>
+
+  
+  
+  
+<script>/* =====================================================================
+   data.js  —  THE ONE FILE YOU EDIT TO CHANGE PLACE ENTRIES
+   ---------------------------------------------------------------------
+   Each place is an "object": a group of  name: value  pairs inside { }.
+   Places sit inside the [ ] list below, separated by commas.
+
+   HOW TO EDIT
+   - Replace  null  with your own text in "quotes" to fill a field in.
+     (null means "nothing yet" and the app will show "To be documented".)
+   - To add a photo: put the image file in the  images/  folder, then set
+       photo: { src: "images/my-photo.jpg", alt: "Describe the photo", credit: "Photo by you, 2026" }
+   - "history" is a LIST of sourced statements. Every one needs a source:
+       history: [
+         { text: "What happened.", source: "Where you learned it (title, date, link)" }
+       ]
+   - Keep the quote marks and commas. If the page goes blank after an
+     edit, open the browser console (F12) — a missing comma or quote is
+     almost always the cause.
+   ===================================================================== */
+
+const NEIGHBORHOOD = {
+  name: "Druid Heights",
+  city: "Baltimore, MD",
+  // Where the map first centers (latitude, longitude) and how far it zooms in.
+  center: [39.3052, -76.6345],
+  zoom: 15,
+};
+
+const PLACES = [
+  {
+    id: "shake-and-bake",
+    name: "Shake & Bake Family Fun Center",
+    category: "Community gathering place",
+
+    // AREA — the local name for the pocket this place sits in. Use
+    // "Druid Heights" for the general neighborhood, or a combined label
+    // like "Upton/Druid Heights" for sub-areas that go by another name.
+    area: "Upton/Druid Heights",
+
+    // Address and map position. The address comes from the Baltimore City
+    // Recreation & Parks listing; the coordinates are an OpenStreetMap lookup
+    // for that address. Check both on foot and correct them if needed.
+    address: "1601 Pennsylvania Ave, Baltimore, MD 21217",
+    lat: 39.30326,
+    lng: -76.63375,
+
+    // PHOTO — none supplied yet.
+    photo: null,
+    // photo: { src: "images/shake-and-bake.jpg", alt: "…", credit: "…" },
+
+    // YOUR FIELD OBSERVATIONS — what you saw and noticed on site.
+    observations: null,
+
+    // SOURCED HISTORY — list of { text, source }. Empty list = not documented.
+    history: [],
+
+    // RESIDENT STORY — a neighbor's words, with permission.
+    story: null,
+    // story: { text: "…", teller: "First name or 'Anonymous resident'", date: "2026-12-06" },
+  },
+
+  {
+    id: "1940-druid-hill-mural",
+    name: "Mural site at 1940 Druid Hill Avenue",
+    category: "Mural site",
+    area: "Druid Heights",   // change to e.g. "Upton/Druid Heights" if it sits in a named sub-area
+
+    address: "1940 Druid Hill Avenue, Baltimore, MD 21217",
+    // Coordinates are an OpenStreetMap lookup for the address above.
+    lat: 39.30723,
+    lng: -76.63535,
+
+    photo: null,
+    observations: null,
+    history: [],
+    story: null,
+  },
+];
+
+Object.assign(PLACES[0],{
+observations:"July 18, 2026 · OBS003 (summary). The field record identifies a dedicated space for recreation and family activities. It does not establish who attends or how often.",
+history:[{text:"The center originally opened in 1982. WYPR reported its reopening after renovations in March 2018.",source:"WYPR · Shake and Bake is Back · March 23, 2018",url:"https://www.wypr.org/wypr-news/2018-03-23/shake-and-bake-is-back"}],
+question:'<a href="https://baltimore.org/listings/shake-bake-family-fun-center/" target="_blank" rel="noopener">Visit Baltimore lists family skating sessions.</a> Confirm times, fees and rental costs before visiting. What makes a session accessible to local families?'
+});
+Object.assign(PLACES[1],{
+history:[{text:"In 2024, BmoreArt described Michelle Santos’s 2011 mural Historic Druid Heights at Druid Hill Avenue and Presstman Street. The work commemorated two community organizers.",source:"BmoreArt · The Public Art Chronicles, Vol. II · March 3, 2024",url:"https://bmoreart.com/2024/03/the-public-art-chronicles-vol-ii-michelle-santos-2011-mural-historic-druid-heights.html"}],
+question:"The pin marks a candidate site. Verify the address and what is on the wall today before identifying the current artwork. Which neighborhood stories would residents want preserved?"
+});
+/* app.js — how Rooted works. You usually do NOT need to edit this file;
+   place content lives in data.js. Reading order:
+   1. helpers  2. tabs (switching views)  3. map  4. list  5. detail sheet
+   6. suggest form. Everything reads from PLACES (defined in data.js). */
+
+const MISSING = "To be documented";
+
+/* ---------- 1. Helpers ---------- */
+// Build a safe HTML string: escape < > & so text can't break the page.
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+// Shown wherever a field is empty (null, "", or empty list).
+const missingTag = () => `<span class="tbd">${MISSING}</span>`;
+const hasText = v => typeof v === "string" && v.trim() !== "";
+
+// Which of the four fields has content? Used for the chips on list cards.
+function status(p){
+  return [
+    ["Photo",         !!(p.photo && p.photo.src)],
+    ["Observations",  hasText(p.observations)],
+    ["History",       Array.isArray(p.history) && p.history.length > 0],
+    ["Resident story",!!(p.story && hasText(p.story.text))],
+  ];
+}
+
+/* ---------- 2. Tabs ---------- */
+const views = ["map","list","suggest"];
+let map; // created lazily so Leaflet measures a visible container
+function showView(name){
+  views.forEach(v=>{
+    document.getElementById("view-"+v).hidden = v!==name;
+    document.getElementById("tab-"+v).setAttribute("aria-selected", v===name);
+  });
+  if(name==="map"){ initMap(); setTimeout(()=>map.invalidateSize(),0); }
+}
+document.querySelectorAll(".tabs button").forEach(b=>
+  b.addEventListener("click",()=>showView(b.dataset.view)));
+
+/* ---------- 3. Map (Leaflet + Esri street tiles) ---------- */
+function initMap(){
+if(map)return;
+map={invalidateSize(){}};
+document.querySelector('#map').innerHTML='<aside>↑ North</aside><div class="plot"></div>';
+PLACES.forEach((p,i)=>{
+const b=document.createElement('button');
+b.className='point';
+b.style.left=(50+(p.lng+76.63455)*12200)+'%';
+b.style.top=(50-(p.lat-39.305245)*14500)+'%';
+b.innerHTML=(i?'Mural site':'Shake &amp; Bake')+'<small>'+(i?'1940 Druid Hill Ave':'1601 Pennsylvania Ave')+'</small>';
+b.onclick=()=>openDetail(p.id);
+document.querySelector('.plot').append(b);
+});
+}
+function renderList(){
+  const ul = document.getElementById("place-list");
+  ul.innerHTML = PLACES.map(p=>`
+    <li><button class="card" data-id="${esc(p.id)}">
+      <span class="cat">${esc(p.category||"")} · ${esc(p.area||"Druid Heights")}</span>
+      <h3>${esc(p.name)}</h3>
+      <span class="addr">${esc(p.address||MISSING)}</span>
+      <span class="chips">${status(p).map(([l,ok])=>
+        `<span class="chip ${ok?"done":"todo"}">${l}: ${ok?"added":MISSING}</span>`).join("")}</span>
+    </button></li>`).join("");
+  ul.querySelectorAll(".card").forEach(c=>c.addEventListener("click",()=>openDetail(c.dataset.id)));
+}
+
+/* ---------- 5. Detail sheet ---------- */
+const detail = document.getElementById("detail");
+let lastFocus = null;
+function openDetail(id){
+  const p = PLACES.find(x=>x.id===id); if(!p) return;
+  lastFocus = document.activeElement;
+
+  const photo = (p.photo && p.photo.src)
+    ? `<figure class="photo"><img src="${esc(p.photo.src)}" alt="${esc(p.photo.alt||p.name)}">
+        <figcaption>${esc(p.photo.credit||"")}</figcaption></figure>`
+    : `<div class="photo photo-empty"><div><strong>Photo</strong><br>${missingTag()}</div></div>`;
+
+  const history = (Array.isArray(p.history)&&p.history.length)
+    ? p.history.map(h=>`<div class="history-item"><p>${esc(h.text)}</p>
+        <p class="source">Source: ${hasText(h.source)?'<a target="_blank" rel="noopener" href="'+esc(h.url)+'">'+esc(h.source)+'</a>':missingTag()}</p></div>`).join("")
+    : `<p>${missingTag()}</p>`;
+
+  const story = (p.story && hasText(p.story.text))
+    ? `<blockquote>${esc(p.story.text)}</blockquote>
+       <p class="source">— ${esc(p.story.teller||"Resident")}${p.story.date?", "+esc(p.story.date):""}</p>`
+    : `<p>${missingTag()}</p>`;
+
+  document.getElementById("detail-body").innerHTML = `
+    <span class="cat">${esc(p.category||"")} · ${esc(p.area||"Druid Heights")}</span>
+    <h2 id="detail-title">${esc(p.name)}</h2>
+    <p class="addr">${esc(p.address||MISSING)}</p>
+    <section class="section"><h3>Research question & context</h3><p>${p.question}</p></section>
+    <section class="section"><h3>Sourced history</h3>${history}</section>
+    ${photo}
+    <section class="section"><h3>Field observations</h3>
+      ${hasText(p.observations)?`<p>${esc(p.observations)}</p>`:`<p>${missingTag()}</p>`}</section>
+    <section class="section"><h3>Resident story</h3>${story}</section>`;
+
+  detail.hidden = false;
+  document.body.style.overflow = "hidden";
+  detail.querySelector(".detail-sheet").focus();
+}
+function closeDetail(){
+  detail.hidden = true;
+  document.body.style.overflow = "";
+  if(lastFocus) lastFocus.focus();
+}
+detail.querySelectorAll("[data-close]").forEach(el=>el.addEventListener("click",closeDetail));
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && !detail.hidden) closeDetail(); });
+
+/* ---------- 6. Suggest a place (demo; kept in memory only) ---------- */
+const form = document.getElementById("suggest-form");
+// Demo only: suggestions live in this variable, so they disappear on refresh.
+let memory = [];
+function load(){ return memory; }
+function save(arr){ memory = arr; }
+function renderSuggestions(){
+  const arr = load();
+  document.getElementById("suggest-list").innerHTML = arr.length
+    ? arr.map(s=>`<li><strong>${esc(s.name)}</strong><br><span class="source">${esc(s.location)}</span><p>${esc(s.why)}</p></li>`).join("")
+    : `<li class="empty">No demo suggestions yet.</li>`;
+  document.getElementById("clear-suggestions").hidden = !arr.length;
+}
+form.addEventListener("submit",e=>{
+  e.preventDefault();
+  const data = {name:form.name.value.trim(), location:form.location.value.trim(), why:form.why.value.trim()};
+  let ok = true;
+  ["name","location","why"].forEach(k=>{
+    const bad = !data[k];
+    document.getElementById("err-"+k).hidden = !bad;
+    form[k].setAttribute("aria-invalid", bad);
+    if(bad) ok = false;
+  });
+  if(!ok) return;
+  save([data,...load()]);
+  form.reset();
+  const done = document.getElementById("suggest-done");
+  done.hidden = false;
+  done.textContent = "Thank you. This is a demo, so your suggestion was kept only on this page and was not sent to anyone.";
+  renderSuggestions();
+});
+document.getElementById("clear-suggestions").addEventListener("click",()=>{ save([]); renderSuggestions(); });
+
+/* ---------- Start ---------- */
+renderList();
+renderSuggestions();
+showView("map");
+</script></body>
+</html>
